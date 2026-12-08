@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fresher Job Feed</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --badge-bg: #eff6ff;
+      --badge-text: #1e40af;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      padding: 1rem;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    @media (min-width: 540px) {
+      .controls {
+        flex-direction: row;
+      }
+      .controls input {
+        flex: 2;
+      }
+      .controls select {
+        flex: 1;
+      }
+    }
+
+    input[type="search"],
+    select {
+      width: 100%;
+      padding: 0.625rem 0.75rem;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+
+    input[type="search"]:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    main {
+      padding: 1rem;
+    }
+
+    .meta {
+      font-size: 0.875rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .feed {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .job-title {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .company {
+      font-size: 0.9375rem;
+      color: var(--muted);
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.25rem;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 0.2rem 0.55rem;
+      border-radius: 9999px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+    }
+
+    .badge.exp {
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.25rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .apply-btn {
+      display: inline-block;
+      padding: 0.4rem 0.85rem;
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.875rem;
+      border-radius: 0.45rem;
+    }
+
+    .apply-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .empty {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Fresher Job Feed</h1>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search role or company..." aria-label="Search role or company" />
+        <select id="city" aria-label="Filter by city">
+          <option value="">All Cities</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <p id="count" class="meta">Loading jobs...</p>
+    <div id="feed" class="feed"></div>
+  </main>
+
+  <script>
+    const CITY_ALIASES = {
+      bangalore: "Bengaluru",
+      gurgaon: "Gurugram",
+      delhi: "New Delhi",
+      "navi mumbai": "Mumbai",
+    };
+
+    function titleCase(str) {
+      return str.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+    }
+
+    function normalizeCity(city) {
+      const c = String(city || "").trim().toLowerCase();
+      return CITY_ALIASES[c] || titleCase(c);
+    }
+
+    function minYears(experience) {
+      const e = String(experience || "").toLowerCase();
+      if (e.includes("fresher") || e.includes("intern")) return 0;
+      const match = e.match(/\d+/);
+      return match ? parseInt(match[0], 10) : null;
+    }
+
+    function isFresher(job) {
+      const y = minYears(job.experience);
+      return y !== null && y <= 1;
+    }
+
+    function dedupe(jobs) {
+      const seen = new Set();
+      const out = [];
+      for (const j of jobs) {
+        const city = normalizeCity(j.city);
+        const key = `${String(j.company || "").trim().toLowerCase()}|${String(j.title || "").trim().toLowerCase()}|${city}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ ...j, city });
+        }
+      }
+      return out;
+    }
+
+    let allFresherJobs = [];
+
+    const searchEl = document.getElementById("search");
+    const cityEl = document.getElementById("city");
+    const countEl = document.getElementById("count");
+    const feedEl = document.getElementById("feed");
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      const selectedCity = cityEl.value;
+
+      const filtered = allFresherJobs.filter((j) => {
+        if (selectedCity && j.city !== selectedCity) return false;
+        if (q) {
+          const hay = `${j.title} ${j.company}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      countEl.textContent = `Showing ${filtered.length} fresher ${filtered.length === 1 ? "job" : "jobs"}`;
+
+      if (filtered.length === 0) {
+        feedEl.innerHTML = `<div class="empty">No matching fresher jobs found.</div>`;
+        return;
+      }
+
+      feedEl.innerHTML = filtered
+        .map(
+          (j) => `
+        <article class="card">
+          <div class="card-top">
+            <div>
+              <div class="job-title">${escapeHtml(j.title)}</div>
+              <div class="company">${escapeHtml(j.company)}</div>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge">${escapeHtml(j.city)}</span>
+            <span class="badge exp">${escapeHtml(j.experience)}</span>
+          </div>
+          <div class="card-footer">
+            <span>Posted ${escapeHtml(j.posted_on || "")}</span>
+            <a class="apply-btn" href="${escapeHtml(j.url || "#")}" target="_blank" rel="noopener noreferrer">Apply</a>
+          </div>
+        </article>`
+        )
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    async function init() {
+      try {
+        const res = await fetch("./data/jobs.json");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+
+        allFresherJobs = dedupe(raw)
+          .filter(isFresher)
+          .sort((a, b) => String(b.posted_on || "").localeCompare(String(a.posted_on || "")));
+
+        const cities = [...new Set(allFresherJobs.map((j) => j.city))].sort();
+        for (const c of cities) {
+          const opt = document.createElement("option");
+          opt.value = c;
+          opt.textContent = c;
+          cityEl.appendChild(opt);
+        }
+
+        render();
+      } catch (err) {
+        countEl.textContent = "Failed to load jobs.";
+        feedEl.innerHTML = `<div class="empty">Could not load <code>data/jobs.json</code>. Serve this folder over HTTP to view the feed.</div>`;
+      }
+    }
+
+    searchEl.addEventListener("input", render);
+    cityEl.addEventListener("change", render);
+    init();
+  </script>
+</body>
+</html>
